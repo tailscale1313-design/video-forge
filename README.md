@@ -44,4 +44,4 @@ eas build --platform android --profile preview --local
 
 Local EAS builds require the Android SDK/NDK and a working Java/Gradle environment. This sandbox does not have that native toolchain, so the hosted EAS command is the recommended path here.
 
-For AI rewrite/fix features, make sure the built app receives the deployed API base URL through the Expo/EAS environment used by `app.config.ts`. The deterministic Text Lab operations work without the AI service.
+For AI rewrite/fix features, make sure the built app receives the deployed API base URL through the Expo/EAS environment used by `app.config.ts` (`EXPO_PUBLIC_API_BASE_URL`). Native Android has no browser origin to derive this URL from. If it is omitted, the deterministic Text Lab operations still work and rewrite/fix use the local fallback instead of attempting an invalid relative request.

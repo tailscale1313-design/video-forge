@@ -19,10 +19,16 @@ export const trpc = createTRPCReact<AppRouter>();
  * Call this once in your app's root layout.
  */
 export function createTRPCClient() {
+  const apiBaseUrl = getApiBaseUrl();
+
   return trpc.createClient({
     links: [
       httpBatchLink({
-        url: `${getApiBaseUrl()}/api/trpc`,
+        // Native Android has no browser origin, so a blank base would create
+        // the invalid relative URL `/api/trpc`. Keep deterministic Text Lab
+        // operations usable offline and let the mutation's existing fallback
+        // handle an unconfigured managed API.
+        url: `${apiBaseUrl || "https://api-not-configured.invalid"}/api/trpc`,
         // tRPC v11: transformer MUST be inside httpBatchLink, not at root
         transformer: superjson,
         async headers() {
