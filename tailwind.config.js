@@ -15,8 +15,9 @@ const tailwindColors = Object.fromEntries(
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   darkMode: "class",
-  // Scan all component and app files for Tailwind classes
-  content: ["./app/**/*.{js,ts,tsx}", "./components/**/*.{js,ts,tsx}", "./lib/**/*.{js,ts,tsx}", "./hooks/**/*.{js,ts,tsx}"],
+  // Scan UI-bearing files only. Non-UI utilities can contain regex tokens such as
+  // `[-:T]` that Tailwind would misread as a class and emit invalid native CSS.
+  content: ["./app/**/*.{js,ts,tsx}", "./components/**/*.{js,ts,tsx}", "./hooks/**/*.{js,ts,tsx}"],
 
   presets: [require("nativewind/preset")],
   theme: {
