@@ -1,0 +1,92 @@
+name: Build VideoForge Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build installable APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate the native Android project
+        run: pnpm exec expo prebuild --platform android --no-install
+
+      - name: Assemble release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Prepare APK artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk_path="$(find android/app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' | head -n 1)"
+          if [[ -z "${apk_path}" ]]; then
+            echo "No release APK was produced" >&2
+            exit 1
+          fi
+          apk_name="VideoForge-preview-${GITHUB_RUN_NUMBER}.apk"
+          cp "${apk_path}" "${apk_name}"
+          sha256sum "${apk_name}" | tee "${apk_name}.sha256"
+          {
+            echo "### VideoForge APK"
+            echo
+            echo "- File: \\`${apk_name}\\`"
+            echo "- SHA-256: \\`$(cut -d ' ' -f 1 "${apk_name}.sha256")\\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VideoForge-APK-${{ github.run_number }}
+          path: |
+            VideoForge-preview-${{ github.run_number }}.apk
+            VideoForge-preview-${{ github.run_number }}.apk.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish APK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-preview-${GITHUB_RUN_NUMBER}" \
+            "VideoForge-preview-${GITHUB_RUN_NUMBER}.apk" \
+            "VideoForge-preview-${GITHUB_RUN_NUMBER}.apk.sha256" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
+            --title "VideoForge Android APK preview #${GITHUB_RUN_NUMBER}" \
+            --prerelease \
+            --notes "Installable VideoForge APK for Android 8 and newer. This is a preview build from commit ${GITHUB_SHA}."
+          echo "Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/android-preview-${GITHUB_RUN_NUMBER}" >> "${GITHUB_STEP_SUMMARY}"
